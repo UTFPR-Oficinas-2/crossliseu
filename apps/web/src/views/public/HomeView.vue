@@ -48,9 +48,6 @@ async function load() {
 
 onMounted(load)
 
-// The championship page is dev-only for now (see router); never link to a missing route
-const hasChampionshipPage = router.hasRoute('championship')
-
 const numberFormat = new Intl.NumberFormat('pt-BR')
 
 const championshipCount = computed(() => {
@@ -85,10 +82,7 @@ function toCardProps(championship: Championship) {
     status,
     fightsDone,
     fightsTotal,
-    // Without the page the card keeps its default link (home)
-    ...(hasChampionshipPage && {
-      to: { name: 'championship', params: { championshipId: championship.id } },
-    }),
+    to: { name: 'championship', params: { championshipId: championship.id } },
   }
 }
 
