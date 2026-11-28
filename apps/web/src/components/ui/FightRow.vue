@@ -4,6 +4,7 @@
 // `aria-label`. A finished fight reads "A venceu B" with the winner first, or "A × B" + EMPATE.
 import { computed } from 'vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
+import type { StatusTone } from '@/components/ui/status-pill'
 import type { MatchState, Side } from '@/types'
 import { matchStatePill } from '@/utils/match'
 
@@ -13,6 +14,7 @@ const {
   robotB,
   state,
   winner,
+  pill: pillOverride,
 } = defineProps<{
   fightNumber: number
   robotA: string
@@ -21,9 +23,11 @@ const {
   state: MatchState
   /** Finished fights: the winning side, `null` for a draw, omitted when the result is unknown */
   winner?: Side | null
+  /** Replaces the match-state pill, e.g. the end reason on a public result row */
+  pill?: { label: string; tone: StatusTone }
 }>()
 
-const pill = computed(() => matchStatePill[state])
+const pill = computed(() => pillOverride ?? matchStatePill[state])
 
 const hasWinner = computed(() => state === 'finished' && (winner === 'A' || winner === 'B'))
 const isDraw = computed(() => state === 'finished' && winner === null)
