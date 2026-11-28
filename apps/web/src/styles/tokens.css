@@ -83,6 +83,9 @@
   --size-menu-max: 320px; /* select menu height before it scrolls */
   --size-toolbar-select: 292px; /* category picker beside a list search */
   --size-fight-pair-min: 180px; /* Row / Fight competitors before the row wraps */
+  --size-result-verdict: 300px; /* PUB-03 end reason panel between the two sides */
+  --size-score-column: 96px; /* PUB-03 points column */
+  --size-heatmap-min: 240px; /* PUB-03 / PUB-04 heatmap frame height while empty */
 
   /* Radius */
   --radius-xs: 2px;
