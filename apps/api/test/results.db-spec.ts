@@ -156,6 +156,41 @@ describe('results (e2e)', () => {
             });
         });
 
+        it('orders fights closed in the same instant by id', async () => {
+            const ids = [await newMatch(), await newMatch(), await newMatch()];
+            for (const id of ids) {
+                await fight(id, 0);
+                await command(id, 'close');
+            }
+
+            const res = await http()
+                .get(`/championships/${championshipId}/results`)
+                .expect(200);
+
+            expect(res.body.map((r: { matchId: string }) => r.matchId)).toEqual(
+                [...ids].sort(),
+            );
+        });
+
+        it('keeps the name of a robot deleted after the fight', async () => {
+            const id = await newMatch();
+            await fight(id);
+            await command(id, 'close');
+            await ds.query(
+                `UPDATE "robots" SET "deleted_at" = now() WHERE "id" = $1`,
+                [robots.b],
+            );
+
+            const res = await http()
+                .get(`/championships/${championshipId}/results`)
+                .expect(200);
+
+            expect(res.body[0].robots.B).toEqual({
+                id: robots.b,
+                name: 'Faísca',
+            });
+        });
+
         it('answers 404 for an unknown championship', async () => {
             const res = await http()
                 .get(

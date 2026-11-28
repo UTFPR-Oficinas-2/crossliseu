@@ -94,6 +94,12 @@ describe('resultSummary', () => {
         });
     });
 
+    it('throws when a robot was not loaded instead of naming it ""', () => {
+        expect(() =>
+            resultSummary(match({ robotB: undefined }), fought),
+        ).toThrow('robotB not loaded');
+    });
+
     it('reports a draw without a winner', () => {
         expect(resultSummary(match({ draw: true }), fought)).toMatchObject({
             winnerSide: null,

@@ -35,7 +35,12 @@ export class ResultsService {
         const summaries = (await this.repo.closedMatches(championshipId))
             .map(({ match, events }) => resultSummary(match, events))
             .filter((summary): summary is ResultSummary => summary !== null);
-        return summaries.sort((a, b) => b.closedAt.localeCompare(a.closedAt));
+        // Ties (fights closed in the same instant) by id, so the order never changes between calls
+        return summaries.sort(
+            (a, b) =>
+                b.closedAt.localeCompare(a.closedAt) ||
+                a.matchId.localeCompare(b.matchId),
+        );
     }
 
     /** One confirmed fight; an unknown and an unconfirmed fight get the same 404 */

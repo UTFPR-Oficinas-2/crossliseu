@@ -53,6 +53,15 @@ function eventAt(events: readonly ResultEvent[], type: ResultEvent['type']) {
     return events.find((event) => event.type === type)?.occurredAt ?? null;
 }
 
+/** A robot that did not load is a bug in the caller, not a nameless robot */
+function robotRef(match: Match, side: Side): RobotRef {
+    const robot = side === 'A' ? match.robotA : match.robotB;
+    if (!robot) {
+        throw new Error(`match ${match.id}: robot${side} not loaded`);
+    }
+    return { id: robot.id, name: robot.name };
+}
+
 function sideOf(match: Match, robotId: string | null): Side | null {
     if (robotId === match.robotAId) return 'A';
     if (robotId === match.robotBId) return 'B';
@@ -76,8 +85,8 @@ export function resultSummary(
         weightClass: match.weightClass,
         closedAt: closedAt.toISOString(),
         robots: {
-            A: { id: match.robotAId, name: match.robotA?.name ?? '' },
-            B: { id: match.robotBId, name: match.robotB?.name ?? '' },
+            A: robotRef(match, 'A'),
+            B: robotRef(match, 'B'),
         },
         winnerSide: sideOf(match, match.winnerRobotId),
         draw: match.draw,
