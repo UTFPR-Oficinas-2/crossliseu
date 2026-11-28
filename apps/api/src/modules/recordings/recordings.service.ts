@@ -15,13 +15,13 @@ import type {
 import { readAnalysisResult, type Side } from './analysis-result.js';
 import type { MatchVideo } from './entities/match-video.entity.js';
 import { MatchVideosRepository } from './match-videos.repository.js';
+import { signedRead } from './public-analysis.js';
 import { RecordingStorage } from './recording-storage.js';
 
 /** How long an upload URL works: long enough to start a ~90 MB upload, short if it leaks */
 export const UPLOAD_URL_TTL_SECONDS = 15 * 60;
 
-/** How long a read URL works: enough to start playing or downloading; ask again for a new one */
-export const READ_URL_TTL_SECONDS = 15 * 60;
+export { READ_URL_TTL_SECONDS } from './public-analysis.js';
 
 const EXTENSIONS: Record<RecordingContentType, string> = {
     'video/mp4': 'mp4',
@@ -171,9 +171,10 @@ export class RecordingsService {
             throw new NotFoundException('recording_not_found');
         }
 
-        const url = await this.storage.presignDownload(
+        const { url, expiresAt } = await signedRead(
+            this.storage,
             video.objectKey,
-            READ_URL_TTL_SECONDS,
+            new Date(),
         );
 
         return {
@@ -182,9 +183,7 @@ export class RecordingsService {
             sizeBytes: video.sizeBytes,
             uploadedAt: video.uploadedAt,
             url,
-            expiresAt: new Date(
-                Date.now() + READ_URL_TTL_SECONDS * 1000,
-            ).toISOString(),
+            expiresAt,
         };
     }
 
@@ -233,16 +232,15 @@ export class RecordingsService {
             A: match.robotAId,
             B: match.robotBId,
         };
+        // One instant for every URL, so each one ends exactly at the expiresAt returned
+        const now = new Date();
         const robots = await Promise.all(
             (result?.robots ?? []).map(async (robot) => ({
                 side: robot.side,
                 robotId: robotIds[robot.side],
                 detectedPositions: robot.detectedPositions,
-                heatmapUrl: robot.heatmapKey
-                    ? await this.storage.presignDownload(
-                          robot.heatmapKey,
-                          READ_URL_TTL_SECONDS,
-                      )
+                heatmap: robot.heatmapKey
+                    ? await signedRead(this.storage, robot.heatmapKey, now)
                     : null,
             })),
         );
@@ -252,13 +250,14 @@ export class RecordingsService {
             error: video.analysisError,
             mock: result?.mock ?? false,
             totalFrames: result?.totalFrames ?? null,
-            robots,
+            robots: robots.map(({ heatmap, ...robot }) => ({
+                ...robot,
+                heatmapUrl: heatmap?.url ?? null,
+            })),
             // When the heatmap URLs stop working; null when there are none
-            expiresAt: robots.some((robot) => robot.heatmapUrl)
-                ? new Date(
-                      Date.now() + READ_URL_TTL_SECONDS * 1000,
-                  ).toISOString()
-                : null,
+            expiresAt:
+                robots.find((robot) => robot.heatmap)?.heatmap?.expiresAt ??
+                null,
         };
     }
 
