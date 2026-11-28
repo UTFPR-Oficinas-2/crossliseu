@@ -3,6 +3,7 @@ import { ApiError } from '@/api/client'
 import type * as arenasApi from '@/api/arenas'
 import type * as championshipsApi from '@/api/championships'
 import type * as matchesApi from '@/api/matches'
+import type * as resultsApi from '@/api/results'
 import type * as robotsApi from '@/api/robots'
 
 vi.mock('@/api/championships', () => ({
@@ -26,6 +27,10 @@ vi.mock('@/api/robots', () => ({
   createRobot: vi.fn<typeof robotsApi.createRobot>(),
   updateRobot: vi.fn<typeof robotsApi.updateRobot>(),
   deleteRobot: vi.fn<typeof robotsApi.deleteRobot>(),
+}))
+vi.mock('@/api/results', () => ({
+  getChampionshipResults: vi.fn<typeof resultsApi.getChampionshipResults>(),
+  getFightResult: vi.fn<typeof resultsApi.getFightResult>(),
 }))
 vi.mock('@/api/matches', () => ({
   listMatches: vi.fn<typeof matchesApi.listMatches>(),
@@ -63,6 +68,11 @@ import {
 } from '@/api/matches'
 import { createRobot as postRobot, listRobots, type ApiRobot } from '@/api/robots'
 import {
+  getChampionshipResults as fetchChampionshipResults,
+  getFightResult as fetchFightResult,
+  type ApiFightResult,
+} from '@/api/results'
+import {
   addArena,
   createMatch,
   createRobot,
@@ -86,6 +96,9 @@ import {
   selectArenaMatch,
   ownsChampionship,
   getRobots,
+  getChampionshipResults,
+  getFightResult,
+  getChampionshipFights,
 } from '@/data'
 
 const createdAt = '2026-10-01T00:00:00.000Z'
@@ -496,5 +509,79 @@ describe('fight recording data', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+const apiFightResult: ApiFightResult = {
+  matchId: 'm1',
+  championshipId: 'c1',
+  weightClass: 'beetleweight',
+  closedAt: '2026-12-09T18:15:00.000Z',
+  robots: { A: { id: 'r1', name: 'Aço' }, B: { id: 'r2', name: 'Faísca' } },
+  winnerSide: 'A',
+  draw: false,
+  endReason: 'surrender',
+  surrenderedSide: 'B',
+  startedAt: '2026-12-09T18:12:00.000Z',
+  durationMs: 133_000,
+  score: { A: 11, B: 5 },
+  analysis: {
+    status: 'done',
+    heatmapUrl: 'https://r2/heat.png?sig=1',
+    expiresAt: '2026-12-09T18:30:00.000Z',
+    totalFrames: 900,
+    detectedPositions: { A: 850, B: 840 },
+  },
+}
+
+describe('@/data public results', () => {
+  beforeEach(() => {
+    vi.mocked(fetchFightResult).mockReset()
+    vi.mocked(fetchChampionshipResults).mockReset()
+    vi.mocked(listMatches).mockReset()
+  })
+
+  it('maps a fight result and leaves out the detected positions', async () => {
+    vi.mocked(fetchFightResult).mockResolvedValue(apiFightResult)
+
+    const { detectedPositions: _dropped, ...analysis } = apiFightResult.analysis
+    expect(await getFightResult('m1')).toEqual({ ...apiFightResult, analysis })
+  })
+
+  it('reads an unknown, unconfirmed or malformed fight as null and rethrows other errors', async () => {
+    vi.mocked(fetchFightResult).mockRejectedValueOnce(new ApiError(404, 'result_not_found'))
+    vi.mocked(fetchFightResult).mockRejectedValueOnce(new ApiError(400, 'bad uuid'))
+    vi.mocked(fetchFightResult).mockRejectedValueOnce(new ApiError(500, 'boom'))
+
+    expect(await getFightResult('m1')).toBeNull()
+    expect(await getFightResult('x')).toBeNull()
+    await expect(getFightResult('m1')).rejects.toThrow('boom')
+  })
+
+  it("maps a championship's results and reads an unknown championship as null", async () => {
+    const { startedAt: _s, durationMs: _d, score: _sc, analysis: _a, ...summary } = apiFightResult
+    vi.mocked(fetchChampionshipResults).mockResolvedValueOnce([summary])
+    vi.mocked(fetchChampionshipResults).mockRejectedValueOnce(
+      new ApiError(404, 'championship_not_found'),
+    )
+    vi.mocked(fetchChampionshipResults).mockRejectedValueOnce(new ApiError(400, 'bad uuid'))
+
+    expect(await getChampionshipResults('c1')).toEqual([summary])
+    expect(await getChampionshipResults('c1')).toBeNull()
+    expect(await getChampionshipResults('x')).toBeNull()
+  })
+
+  it("lists a championship's fights numbered in the API's order with both names", async () => {
+    const robotB: ApiRobot = { ...apiRobot, id: 'r2', name: 'Volt' }
+    vi.mocked(listMatches).mockResolvedValue([
+      { ...apiMatch, id: 'm1', state: 'finished', robotB },
+      { ...apiMatch, id: 'm2', state: 'scheduled', robotB },
+    ])
+
+    expect(await getChampionshipFights('c1')).toEqual([
+      { matchId: 'm1', number: 1, robotAName: 'Titã', robotBName: 'Volt', state: 'finished' },
+      { matchId: 'm2', number: 2, robotAName: 'Titã', robotBName: 'Volt', state: 'scheduled' },
+    ])
+    expect(listMatches).toHaveBeenCalledWith('c1')
   })
 })

@@ -46,6 +46,11 @@ export {
   type RefereeSide,
 } from '@/api/referees'
 import {
+  getChampionshipResults as fetchChampionshipResults,
+  getFightResult as fetchFightResult,
+  type ApiFightResult,
+} from '@/api/results'
+import {
   createRobot as postRobot,
   deleteRobot as removeRobot,
   listRobots,
@@ -55,6 +60,9 @@ import {
 import type {
   Arena,
   Championship,
+  ChampionshipFight,
+  FightResult,
+  FightResultSummary,
   DeviceCredentials,
   ManagedArena,
   Match,
@@ -215,6 +223,54 @@ export async function getMatchSummary(id: string): Promise<MatchSummary | null> 
 /** GET /matches of a championship for the organizer screens */
 export async function getMatchSummaries(championshipId: string): Promise<MatchSummary[]> {
   return (await listMatches(championshipId)).map(toMatchSummary)
+}
+
+/** A 404 or a malformed id (400) means "not there" for the public pages */
+function isMissing(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 400)
+}
+
+/** GET /championships/:id/results: confirmed fights, most recently closed first. Unknown → null. */
+export async function getChampionshipResults(
+  championshipId: string,
+): Promise<FightResultSummary[] | null> {
+  try {
+    return await fetchChampionshipResults(championshipId)
+  } catch (error) {
+    if (isMissing(error)) return null
+    throw error
+  }
+}
+
+function toFightResult(api: ApiFightResult): FightResult {
+  const { detectedPositions: _positions, ...analysis } = api.analysis
+  return { ...api, analysis }
+}
+
+/** GET /matches/:id/result. Unknown, unconfirmed or malformed ids resolve to `null`. */
+export async function getFightResult(matchId: string): Promise<FightResult | null> {
+  try {
+    return toFightResult(await fetchFightResult(matchId))
+  } catch (error) {
+    if (isMissing(error)) return null
+    throw error
+  }
+}
+
+/** GET /matches of a championship for its public page, numbered in the API's fight order */
+export async function getChampionshipFights(championshipId: string): Promise<ChampionshipFight[]> {
+  return (await listMatches(championshipId)).map((match, index) => {
+    if (!match.robotA || !match.robotB) {
+      throw new Error(`match ${match.id}: GET /matches did not include both robots`)
+    }
+    return {
+      matchId: match.id,
+      number: index + 1,
+      robotAName: match.robotA.name,
+      robotBName: match.robotB.name,
+      state: match.state,
+    }
+  })
 }
 
 /** Form payload for create and update */
