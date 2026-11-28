@@ -115,6 +115,21 @@ describe('useFightResult', () => {
     expect(heatmapExpired.value).toBe(false)
   })
 
+  it('drops a heatmap the browser could not load and reads a fresh one 15 s later', async () => {
+    const { heatmapUrl, heatmapExpired, heatmapFailed } = await start(
+      fight('done', 'https://r2/1'),
+      fight('done', 'https://r2/2'),
+    )
+
+    heatmapFailed()
+    expect(heatmapUrl.value).toBeNull()
+    expect(heatmapExpired.value).toBe(true)
+
+    await advance(RESULT_POLL_MS)
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(heatmapUrl.value).toBe('https://r2/2')
+  })
+
   it('reports not-found and stops', async () => {
     const { result, loadState } = await start(null)
 

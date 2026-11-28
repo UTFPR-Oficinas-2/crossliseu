@@ -16,7 +16,7 @@ import { analysisStatusPill, formatDuration, formatFightTime } from '@/utils/res
 
 const props = defineProps<{ matchId: string }>()
 
-const { result, loadState, heatmapUrl, heatmapExpired, refresh } = useFightResult(
+const { result, loadState, heatmapUrl, heatmapExpired, heatmapFailed, refresh } = useFightResult(
   () => props.matchId,
 )
 
@@ -220,6 +220,7 @@ const heatmapCaption = computed(() => {
             class="match__heatmap-image"
             :src="heatmapUrl"
             :alt="`Mapa de calor de ${result.robots.A.name} e ${result.robots.B.name}`"
+            @error="heatmapFailed"
           />
           <div v-else class="match__heatmap-empty">
             <p class="match__muted match__caps text-mono-s">{{ heatmapEmpty.label }}</p>

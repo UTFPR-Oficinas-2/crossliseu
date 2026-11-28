@@ -126,6 +126,16 @@ describe('MatchDetailsView', () => {
     expect(heatmap(wrapper).get('img').attributes('src')).toBe('https://r2/heat.png')
   })
 
+  it('never leaves a broken image: a map that fails to load gives way to a retry message', async () => {
+    vi.mocked(getFightResult).mockResolvedValue(fight('done', 'https://r2/heat.png'))
+    const wrapper = await mountView()
+
+    await heatmap(wrapper).get('img').trigger('error')
+
+    expect(heatmap(wrapper).find('img').exists()).toBe(false)
+    expect(heatmap(wrapper).text()).toContain('Mapa indisponível no momento. Tentando de novo…')
+  })
+
   it('says when the fight has no video', async () => {
     vi.mocked(getFightResult).mockResolvedValue(fight(null))
     const wrapper = await mountView()

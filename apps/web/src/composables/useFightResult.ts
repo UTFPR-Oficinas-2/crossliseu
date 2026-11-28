@@ -86,6 +86,18 @@ export function useFightResult(matchId: () => string) {
     schedule(nextReadIn(answer))
   }
 
+  /**
+   * The browser could not load the heatmap (storage refused or unreachable): hide it like an
+   * expired link and ask for a fresh one after RESULT_POLL_MS, never in a tight loop.
+   */
+  function heatmapFailed() {
+    if (stopped) return
+    heatmapExpired.value = true
+    clearTimeout(expiryTimer)
+    clearTimeout(readTimer)
+    schedule(RESULT_POLL_MS)
+  }
+
   function stop() {
     stopped = true
     latest++
@@ -95,5 +107,5 @@ export function useFightResult(matchId: () => string) {
 
   if (getCurrentInstance()) onBeforeUnmount(stop)
 
-  return { result, loadState, heatmapUrl, heatmapExpired, refresh, stop }
+  return { result, loadState, heatmapUrl, heatmapExpired, heatmapFailed, refresh, stop }
 }
