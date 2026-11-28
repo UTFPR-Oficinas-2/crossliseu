@@ -176,6 +176,16 @@ describe('ChampionshipView', () => {
     expect(wrapper.find('[role="tab"]').exists()).toBe(false)
   })
 
+  it('says not found for a malformed id, which every call rejects as missing', async () => {
+    vi.mocked(getChampionship).mockResolvedValue(null)
+    vi.mocked(getChampionshipResults).mockResolvedValue(null)
+    vi.mocked(getChampionshipFights).mockResolvedValue(null)
+    const { wrapper } = await mountView('/championships/abc')
+
+    expect(wrapper.get('h1').text()).toBe('Campeonato não encontrado')
+    expect(wrapper.text()).not.toContain('Tentar novamente')
+  })
+
   it('offers a retry when loading fails', async () => {
     vi.mocked(getChampionshipFights).mockRejectedValueOnce(new Error('offline'))
     vi.spyOn(console, 'error').mockImplementation(() => {})

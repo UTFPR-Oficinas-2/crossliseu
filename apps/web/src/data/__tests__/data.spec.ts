@@ -571,6 +571,14 @@ describe('@/data public results', () => {
     expect(await getChampionshipResults('x')).toBeNull()
   })
 
+  it("reads a malformed or unknown championship's fights as null", async () => {
+    vi.mocked(listMatches).mockRejectedValueOnce(new ApiError(400, 'bad uuid'))
+    vi.mocked(listMatches).mockRejectedValueOnce(new ApiError(500, 'boom'))
+
+    expect(await getChampionshipFights('abc')).toBeNull()
+    await expect(getChampionshipFights('c1')).rejects.toThrow('boom')
+  })
+
   it("lists a championship's fights numbered in the API's order with both names", async () => {
     const robotB: ApiRobot = { ...apiRobot, id: 'r2', name: 'Volt' }
     vi.mocked(listMatches).mockResolvedValue([

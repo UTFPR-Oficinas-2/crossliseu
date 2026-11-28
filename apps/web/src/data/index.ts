@@ -257,9 +257,21 @@ export async function getFightResult(matchId: string): Promise<FightResult | nul
   }
 }
 
-/** GET /matches of a championship for its public page, numbered in the API's fight order */
-export async function getChampionshipFights(championshipId: string): Promise<ChampionshipFight[]> {
-  return (await listMatches(championshipId)).map((match, index) => {
+/**
+ * GET /matches of a championship for its public page, numbered in the API's fight order.
+ * A malformed id (400) resolves to `null`, like an unknown championship elsewhere.
+ */
+export async function getChampionshipFights(
+  championshipId: string,
+): Promise<ChampionshipFight[] | null> {
+  let matches: ApiMatch[]
+  try {
+    matches = await listMatches(championshipId)
+  } catch (error) {
+    if (isMissing(error)) return null
+    throw error
+  }
+  return matches.map((match, index) => {
     if (!match.robotA || !match.robotB) {
       throw new Error(`match ${match.id}: GET /matches did not include both robots`)
     }

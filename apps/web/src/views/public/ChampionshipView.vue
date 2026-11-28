@@ -51,7 +51,7 @@ async function load() {
       getChampionshipFights(props.championshipId),
       getChampionshipResults(props.championshipId),
     ])
-    if (!found || !confirmed) {
+    if (!found || !list || !confirmed) {
       loadState.value = 'not-found'
       return
     }
