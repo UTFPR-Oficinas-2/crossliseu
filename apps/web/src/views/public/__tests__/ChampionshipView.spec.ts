@@ -6,9 +6,9 @@ import type { Championship, ChampionshipFight, FightResultSummary } from '@/type
 import ChampionshipView from '../ChampionshipView.vue'
 
 vi.mock('@/data', () => ({
-  getChampionship: vi.fn(),
-  getChampionshipResults: vi.fn(),
-  getChampionshipFights: vi.fn(),
+  getChampionship: vi.fn<typeof getChampionship>(),
+  getChampionshipResults: vi.fn<typeof getChampionshipResults>(),
+  getChampionshipFights: vi.fn<typeof getChampionshipFights>(),
 }))
 import { getChampionship, getChampionshipFights, getChampionshipResults } from '@/data'
 

@@ -6,7 +6,10 @@ import type { AnalysisState, Championship, FightResult } from '@/types'
 import { RESULT_POLL_MS } from '@/composables/useFightResult'
 import MatchDetailsView from '../MatchDetailsView.vue'
 
-vi.mock('@/data', () => ({ getFightResult: vi.fn(), getChampionship: vi.fn() }))
+vi.mock('@/data', () => ({
+  getFightResult: vi.fn<typeof getFightResult>(),
+  getChampionship: vi.fn<typeof getChampionship>(),
+}))
 import { getChampionship, getFightResult } from '@/data'
 
 const championship: Championship = {
