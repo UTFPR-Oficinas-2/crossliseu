@@ -404,7 +404,8 @@ const heatmapCaption = computed(() => {
   text-align: center;
 }
 
-.match__points-head {
+/* Beats `.match__table .match__points` above: Figma's PONTOS header is blue */
+.match__table .match__points-head {
   color: var(--color-blue);
 }
 
