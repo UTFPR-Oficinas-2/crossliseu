@@ -4,7 +4,7 @@
 // yet. Only confirmed fights count as results (#22); a fight that ended but is not confirmed stays
 // in "Próximas lutas" as "Aguardando confirmação".
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import AppButton from '@/components/ui/AppButton.vue'
 import FightRow from '@/components/ui/FightRow.vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
@@ -31,8 +31,10 @@ const router = useRouter()
 const activeTab = computed<Tab>(() => (route.query.tab === 'resultados' ? 'resultados' : 'lutas'))
 
 function selectTab(value: Tab) {
-  const { tab: _tab, ...query } = route.query
-  router.replace({ query: value === 'lutas' ? query : { ...query, tab: value } })
+  // Lutas is the default, so it leaves no `tab` in the URL
+  const query: LocationQueryRaw = { ...route.query, tab: value }
+  if (value === 'lutas') delete query.tab
+  router.replace({ query })
 }
 
 const loadState = ref<'loading' | 'ready' | 'not-found' | 'error'>('loading')
