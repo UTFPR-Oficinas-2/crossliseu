@@ -22,7 +22,14 @@ const championship = (id: string, status: Championship['status']): Championship 
 async function mountView(path = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', name: 'home', component: HomeView }],
+    routes: [
+      { path: '/', name: 'home', component: HomeView },
+      {
+        path: '/championships/:championshipId',
+        name: 'championship',
+        component: { template: '<p />' },
+      },
+    ],
   })
   await router.push(path)
   const replace = vi.spyOn(router, 'replace')
@@ -46,6 +53,13 @@ describe('HomeView', () => {
       championship('b', 'scheduled'),
       championship('c', 'closed'),
     ])
+  })
+
+  it("links each card to its championship's page", async () => {
+    const { wrapper } = await mountView()
+
+    const link = wrapper.findAll('a').find((a) => a.text().includes('Ver campeonato'))!
+    expect(link.attributes('href')).toBe('/championships/a')
   })
 
   it('has no live fight block', async () => {

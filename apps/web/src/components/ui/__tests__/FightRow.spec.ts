@@ -13,6 +13,20 @@ const competitors = (wrapper: ReturnType<typeof mountRow>) =>
   wrapper.get('.fight-row__competitors').text().replace(/\s+/g, ' ')
 
 describe('FightRow', () => {
+  it('shows the given pill instead of the match state', () => {
+    const wrapper = mountRow({
+      state: 'finished',
+      winner: 'A',
+      pill: { label: 'Tempo esgotado', tone: 'info' },
+    })
+    const pill = wrapper.get('.status-pill')
+
+    expect(pill.text()).toBe('Tempo esgotado')
+    expect(pill.classes()).toContain('status-pill--info')
+    expect(wrapper.text()).not.toContain('Encerrada')
+    expect(competitors(wrapper)).toBe('MARTE venceu COBALTO')
+  })
+
   it('shows the match state pill', () => {
     const pill = mountRow({ state: 'scheduled' }).get('.status-pill')
 

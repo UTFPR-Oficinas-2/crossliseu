@@ -180,3 +180,49 @@ export interface Match extends MatchSummary {
   analysisStatus: ProcessingStatus
   heatmaps: RobotHeatmap[]
 }
+
+/** Public analysis status of a fight's video (apps/api `AnalysisStatus`) */
+export type AnalysisState = 'pending' | 'running' | 'done' | 'failed'
+
+/** A confirmed fight as a championship's results list shows it (#22) */
+export interface FightResultSummary {
+  matchId: string
+  championshipId: string
+  weightClass: WeightClass
+  /** When the operator confirmed the result (ISO) */
+  closedAt: string
+  robots: Record<Side, { id: string; name: string }>
+  winnerSide: Side | null
+  draw: boolean
+  endReason: MatchEndReason | null
+  surrenderedSide: Side | null
+}
+
+/** The analysis on the public result page: one status and the combined heatmap */
+export interface PublicAnalysis {
+  /** `null` when no video was sent for the fight */
+  status: AnalysisState | null
+  /** Set only once the analysis is done and the combined map exists */
+  heatmapUrl: string | null
+  expiresAt: string | null
+  totalFrames: number | null
+}
+
+/** A confirmed fight's public result page */
+export interface FightResult extends FightResultSummary {
+  startedAt: string | null
+  /** Time fought, pauses left out */
+  durationMs: number
+  /** Points per side, summed over the three referees */
+  score: Record<Side, number>
+  analysis: PublicAnalysis
+}
+
+/** A fight of a championship on its public page, numbered in fight order */
+export interface ChampionshipFight {
+  matchId: string
+  number: number
+  robotAName: string
+  robotBName: string
+  state: MatchState
+}
