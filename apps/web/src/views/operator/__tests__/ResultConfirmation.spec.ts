@@ -166,6 +166,15 @@ describe('ResultConfirmation', () => {
       expect(radios(wrapper)).toHaveLength(0)
     })
 
+    it('names the editor group by its visible title', async () => {
+      const wrapper = await openEditor()
+
+      const fieldset = wrapper.get('fieldset')
+      const title = fieldset.get(`#${fieldset.attributes('aria-labelledby')}`)
+      expect(title.text()).toBe('Editar resultado')
+      expect(fieldset.find('legend').exists()).toBe(false)
+    })
+
     it('moves focus into the editor on open and back to Editar resultado on close', async () => {
       const wrapper = mount(ResultConfirmation, {
         props: { state: { ...finished, endReason: 'manual' }, disabled: false },

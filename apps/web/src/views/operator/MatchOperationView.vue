@@ -262,14 +262,16 @@ function confirmResumeControls() {
 </template>
 
 <style scoped>
-/* One console: fight + referees on the left, recording on the right, filling the screen */
+/* One console: fight + referees on the left, recording on the right, filling the screen.
+   It grows into spare height but never shrinks below its content: when the result editor makes
+   it taller than the window, the layout's main scrolls instead of the analysis panel painting
+   over the overflow (#139) */
 .fight-operation {
   display: grid;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: stretch;
   gap: var(--space-5);
-  min-height: 0;
 }
 
 /* Below the console, under both columns */
