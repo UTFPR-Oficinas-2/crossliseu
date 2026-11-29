@@ -43,8 +43,11 @@ export function useFightResult(matchId: () => string) {
   // Each read gets a number: an answer that arrives after a newer read started is dropped
   let latest = 0
   let stopped = false
+  // The fight `result` belongs to, so a new id never shows the previous fight's result
+  let shownId: string | undefined
 
   function schedule(delay: number | undefined) {
+    clearTimeout(readTimer)
     if (delay !== undefined && !stopped) readTimer = setTimeout(refresh, delay)
   }
 
@@ -59,12 +62,20 @@ export function useFightResult(matchId: () => string) {
   }
 
   async function refresh() {
+    if (stopped) return
     clearTimeout(readTimer)
-    stopped = false
+    const id = matchId()
+    if (id !== shownId) {
+      shownId = id
+      result.value = null
+      loadState.value = 'loading'
+      clearTimeout(expiryTimer)
+      heatmapExpired.value = false
+    }
     const read = ++latest
     let answer: FightResult | null
     try {
-      answer = await getFightResult(matchId())
+      answer = await getFightResult(id)
     } catch {
       if (read !== latest) return
       if (!result.value) {

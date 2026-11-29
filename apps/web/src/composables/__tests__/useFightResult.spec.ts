@@ -1,4 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
+import { ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getFightResult } from '@/data'
 import type { AnalysisState, FightResult } from '@/types'
@@ -178,5 +179,38 @@ describe('useFightResult', () => {
     stop()
     await advance(NO_VIDEO_POLL_MS)
     expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('stop() also cancels a retry set by heatmapFailed() during a read', async () => {
+    const { heatmapFailed, refresh, stop } = await start(fight('done', 'https://r2/1'))
+    let answer!: (value: FightResult) => void
+    get.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+
+    const inFlight = refresh()
+    heatmapFailed()
+    answer(fight('done', 'https://r2/2'))
+    await inFlight
+    stop()
+
+    await advance(HEATMAP_TTL_MS)
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops the previous fight when the id changes and the first read fails', async () => {
+    const id = ref('m1')
+    get.mockResolvedValueOnce(fight('failed'))
+    get.mockRejectedValueOnce(new Error('offline'))
+    const { result, loadState, refresh } = useFightResult(() => id.value)
+    await refresh()
+    expect(loadState.value).toBe('ready')
+
+    id.value = 'm2'
+    const read = refresh()
+    expect(result.value).toBeNull()
+    expect(loadState.value).toBe('loading')
+    await read
+
+    expect(result.value).toBeNull()
+    expect(loadState.value).toBe('error')
   })
 })
