@@ -130,8 +130,13 @@ function save() {
         </AppButton>
       </div>
 
-      <fieldset v-if="editing" ref="editor" class="result__edit">
-        <legend class="result__edit-title text-heading-m">Editar resultado</legend>
+      <fieldset
+        v-if="editing"
+        ref="editor"
+        class="result__edit"
+        aria-labelledby="result-edit-title"
+      >
+        <h3 id="result-edit-title" class="result__edit-title text-heading-m">Editar resultado</h3>
         <p class="result__note text-body-s">
           Ajuste o motivo do encerramento antes de confirmar. A vencedora é recalculada: na
           desistência vence o outro lado; sem desistência, o maior total; totais iguais são empate.
@@ -177,10 +182,10 @@ function save() {
   background: var(--color-panel);
 }
 
-/* A legend sits on the fieldset border unless it floats into the flow */
+/* A heading, not a <legend>: legends sit on the fieldset border and Safari ignores the float
+   workaround, which broke the border (#139) */
 .result__edit-title {
-  float: left;
-  width: 100%;
+  margin: 0;
   padding: 0;
   color: var(--color-text);
   text-transform: uppercase;
