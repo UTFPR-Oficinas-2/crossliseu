@@ -10,7 +10,8 @@ import cv2
 
 from capture import VideoCapture
 from config import (
-    BLUR_KERNEL, HEATMAP_BLUR_CELLS, HEATMAP_CELL_PX, HEATMAP_COLORMAPS, HEATMAP_TITLE,
+    BLUR_KERNEL, HEATMAP_BLUR_CELLS, HEATMAP_CELL_PX, HEATMAP_COLORS,
+    HEATMAP_CONTRAST_PERCENTILE, HEATMAP_THEME, HEATMAP_TITLE,
     MAX_SPEED_PX_PER_FRAME, MIN_CONTOUR_AREA, MORPH_KERNEL, ROBOT_COLORS, ROBOT_NAMES,
 )
 from detection import detect_robots
@@ -127,8 +128,9 @@ def run_pipeline(video_path, output_dir, display=False):
     combined_heatmap_path = None
     if background is not None:
         paths, combined_heatmap_path = generate_heatmaps(
-            trajectories_path, background, output_dir, ROBOT_NAMES, HEATMAP_COLORMAPS,
+            trajectories_path, background, output_dir, ROBOT_NAMES, HEATMAP_COLORS,
             HEATMAP_TITLE, HEATMAP_CELL_PX, HEATMAP_BLUR_CELLS,
+            theme=HEATMAP_THEME, percentile=HEATMAP_CONTRAST_PERCENTILE,
         )
         # generate_heatmaps names each file heatmap_robot<id>.png
         heatmap_paths = {int(path.stem.removeprefix("heatmap_robot")): path for path in paths}

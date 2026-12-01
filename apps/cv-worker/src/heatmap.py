@@ -18,12 +18,15 @@ from storage import load_trajectories  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-# The light end of Blues / Reds is almost white and would veil the arena where a robot barely
-# passed, so the combined map starts each colour scale at this fraction of the colormap
-COMBINED_CMAP_START = 0.35
-# Opacity of a cell is COMBINED_MAX_ALPHA * sqrt(time / vmax); cells under the cut-off stay clear
-COMBINED_MAX_ALPHA = 0.85
-COMBINED_MIN_STRENGTH = 0.02
+# Opacity of a cell goes from MIN_ALPHA (barely visited) to MAX_ALPHA (at vmax), following
+# sqrt(time / vmax); cells under MIN_STRENGTH stay clear
+MAX_ALPHA = 0.92
+MIN_ALPHA = 0.3
+MIN_STRENGTH = 0.03
+# How bright the arena photo shows behind the heat: 0 = page background, 1 = original greys
+ARENA_BRIGHTNESS = 0.55
+# Defaults matching the web app (config.HEATMAP_THEME overrides them)
+DEFAULT_THEME = {"background": "#111315", "text": "#f3f1ec", "muted": "#a6adb5", "border": "#363b42"}
 
 
 def occupancy_grid(points, width, height, cell_px):
@@ -61,98 +64,126 @@ def smooth(grid, sigma_cells):
     return cv2.GaussianBlur(grid.astype(np.float32), (0, 0), sigma_cells)
 
 
-def render_heatmap(seconds_grid, background_bgr, title, subtitle, colormap, path):
-    height, width = background_bgr.shape[:2]
+def side_colormap(color, theme, core_whiteness=0.8):
+    """One side's colour scale for a dark page: dim colour -> the colour -> bright core.
 
-    # Stretch the grid to the image size (smooth interpolation), so the edge
-    # of the transparent area follows the data instead of the 20 px cells
-    seconds_grid = cv2.resize(seconds_grid, (width, height), interpolation=cv2.INTER_LINEAR)
-
-    fig, ax = plt.subplots(figsize=(10, 6.4), dpi=120, layout="constrained")
-
-    # Arena in the background, grayed out so the heatmap stands out.
-    # OpenCV images are BGR; matplotlib expects RGB.
-    gray = cv2.cvtColor(background_bgr, cv2.COLOR_BGR2GRAY)
-    ax.imshow(gray, cmap="gray", vmin=0, vmax=255, alpha=0.6)
-
-    # Cells the robot (almost) never visited stay transparent
-    visible = np.ma.masked_less_equal(seconds_grid, seconds_grid.max() * 0.02)
-
-    image = ax.imshow(
-        visible,
-        cmap=colormap,
-        alpha=0.75,
-        vmin=0,
+    `color` is a hex colour (config.HEATMAP_COLORS) or a matplotlib colormap name.
+    core_whiteness: how close to white the most visited cells get (0 = the colour itself).
+    """
+    if color in matplotlib.colormaps:
+        return matplotlib.colormaps[color]
+    base = np.array(matplotlib.colors.to_rgb(color))
+    page = np.array(matplotlib.colors.to_rgb(theme["background"]))
+    # Opacity already fades the quiet cells, so the colour itself only darkens a little:
+    # darkening both made the light colours (pink) look washed out
+    dim = page + (base - page) * 0.75
+    core = base + (1.0 - base) * core_whiteness
+    return matplotlib.colors.LinearSegmentedColormap.from_list(
+        f"side-{color}", [dim, base, core],
     )
 
-    colorbar = fig.colorbar(image, ax=ax, fraction=0.03, pad=0.02)
-    colorbar.set_label("time in cell (s)")
 
-    fig.suptitle(title, fontsize=20, fontweight="bold")
-    ax.set_title(subtitle, fontsize=11, color="#444444")
+def contrast_vmax(grids, percentile):
+    """Top of the colour scale: a high percentile of the visited cells, not the single maximum,
+    so one spot where a robot sat still does not leave the rest of its path faint."""
+    values = np.concatenate([grid[grid > 0].ravel() for grid in grids]) if grids else np.empty(0)
+    if values.size == 0:
+        return 1.0
+    return float(np.percentile(values, percentile)) or float(values.max()) or 1.0
+
+
+def draw_map(background_bgr, layers, title, subtitle, theme, path):
+    """The arena (dimmed) with one heat layer per robot, in the web app's dark style.
+
+    layers: [(seconds_grid, colormap, colour bar label, vmax), ...]. Each layer is as opaque as
+    the time spent in a cell (sqrt, so short visits still show), so overlapping layers mix.
+    """
+    height, width = background_bgr.shape[:2]
+    bg = theme["background"]
+
+    fig, ax = plt.subplots(figsize=(10, 6.4), dpi=120, layout="constrained", facecolor=bg)
+    ax.set_facecolor(bg)
+
+    # Arena photo in dark greys: from the page colour to a mid grey, so the heat stands out
+    gray = cv2.cvtColor(background_bgr, cv2.COLOR_BGR2GRAY)
+    arena_cmap = matplotlib.colors.LinearSegmentedColormap.from_list(
+        "arena", [bg, matplotlib.colors.to_rgb(theme["muted"])],
+    )
+    ax.imshow(gray, cmap=arena_cmap, vmin=0, vmax=255 / max(ARENA_BRIGHTNESS, 1e-3))
+
+    for grid, cmap, label, vmax in layers:
+        norm = matplotlib.colors.Normalize(vmin=0, vmax=vmax, clip=True)
+        # Stretch the grid to the image, so the edge of the heat follows the data, not the cells
+        grid = cv2.resize(grid, (width, height), interpolation=cv2.INTER_LINEAR)
+        strength = np.clip(grid / vmax, 0, 1)
+        alpha = np.where(
+            strength > MIN_STRENGTH, MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * np.sqrt(strength), 0.0,
+        )
+        ax.imshow(grid, cmap=cmap, norm=norm, alpha=alpha)
+
+        colorbar = fig.colorbar(
+            matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax, fraction=0.03, pad=0.02,
+        )
+        colorbar.set_label(label, color=theme["muted"], fontsize=9)
+        colorbar.ax.tick_params(colors=theme["muted"], labelsize=8, length=0)
+        colorbar.outline.set_edgecolor(theme["border"])
+
+    # Small left-aligned header, like the site's card titles (the page around the image already
+    # says "Mapa de calor"); details in the muted colour
+    fig.suptitle(title.upper(), x=0.01, ha="left", fontsize=13, fontweight="bold",
+                 color=theme["text"])
+    ax.set_title(subtitle, loc="left", fontsize=9.5, color=theme["muted"], pad=6)
     ax.set_axis_off()
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, bbox_inches="tight")
+    fig.savefig(path, bbox_inches="tight", facecolor=bg, pad_inches=0.15)
     plt.close(fig)  # free the memory; matters when generating many images
     return path
 
 
-def render_combined_heatmap(seconds_grids, background_bgr, title, subtitle, colormaps, labels, path):
-    """Both robots on one map: each in its own colour, on the same time scale.
+def render_heatmap(seconds_grid, background_bgr, title, subtitle, colormap, path,
+                   theme=None, percentile=98):
+    """One robot's map, scaled to its own path."""
+    theme = theme or DEFAULT_THEME
+    vmax = contrast_vmax([seconds_grid], percentile)
+    return draw_map(background_bgr, [(seconds_grid, colormap, "time in cell (s)", vmax)],
+                    title, subtitle, theme, path)
 
-    Each robot's layer is as opaque as the time it spent there (faint where it passed by, solid
-    where it stayed), so where both robots were the two colours mix instead of one hiding the
-    other. Same vmax for both: equal colour means equal time. (The per-robot maps each scale to
-    their own maximum, so a colour there is not comparable with the same colour here.)
+
+def render_combined_heatmap(seconds_grids, background_bgr, title, subtitle, colormaps, labels, path,
+                            theme=None, percentile=98):
+    """Both robots on one map, each in its own colour and scaled to its own path.
+
+    With one shared scale, a robot that sat still sets the top and the other one, moving around,
+    nearly vanishes. Each colour bar shows that robot's own seconds.
     """
-    height, width = background_bgr.shape[:2]
-    vmax = max((float(grid.max()) for grid in seconds_grids.values()), default=0.0) or 1.0
-
-    fig, ax = plt.subplots(figsize=(10, 6.4), dpi=120, layout="constrained")
-    gray = cv2.cvtColor(background_bgr, cv2.COLOR_BGR2GRAY)
-    ax.imshow(gray, cmap="gray", vmin=0, vmax=255, alpha=0.6)
-
-    norm = matplotlib.colors.Normalize(vmin=0, vmax=vmax)
-    for robot_id, grid in seconds_grids.items():
-        grid = cv2.resize(grid, (width, height), interpolation=cv2.INTER_LINEAR)
-        # Opacity from the time spent: sqrt so short visits still show; ~0 stays transparent
-        strength = np.clip(grid / vmax, 0, 1)
-        alpha = np.where(
-            strength > COMBINED_MIN_STRENGTH, COMBINED_MAX_ALPHA * np.sqrt(strength), 0.0,
-        )
-        # The light end of Blues / Reds is almost white and would veil the arena where the
-        # robot barely passed; start the colours at a mid tone instead
-        full = matplotlib.colormaps[colormaps.get(robot_id, "Greys")]
-        cmap = matplotlib.colors.ListedColormap(full(np.linspace(COMBINED_CMAP_START, 1.0, 256)))
-        ax.imshow(grid, cmap=cmap, norm=norm, alpha=alpha)
-        colorbar = fig.colorbar(
-            matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax, fraction=0.03, pad=0.02,
-        )
-        colorbar.set_label(f"{labels[robot_id]}: time in cell (s)")
-
-    fig.suptitle(title, fontsize=20, fontweight="bold")
-    ax.set_title(subtitle, fontsize=11, color="#444444")
-    ax.set_axis_off()
-
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, bbox_inches="tight")
-    plt.close(fig)
-    return path
+    theme = theme or DEFAULT_THEME
+    layers = [(grid, colormaps[rid], f"{labels[rid]}: time in cell (s)",
+               contrast_vmax([grid], percentile))
+              for rid, grid in seconds_grids.items()]
+    return draw_map(background_bgr, layers, title, subtitle, theme, path)
 
 
-def generate_heatmaps(csv_path, background_bgr, output_dir, robot_names, colormaps,
-                      title, cell_px, blur_cells):
+def generate_heatmaps(csv_path, background_bgr, output_dir, robot_names, colors,
+                      title, cell_px, blur_cells, theme=None, percentile=98):
     """Read trajectories.csv and write heatmap_robot<id>.png for every robot, plus
     heatmap_combined.png with both robots on one map.
 
+    colors: {robot_id: hex colour or matplotlib colormap name}; theme: the page colours
+    (config.HEATMAP_THEME); percentile: top of the colour scale (config.HEATMAP_CONTRAST_PERCENTILE).
     Returns (robot heatmap paths, combined heatmap path); the latter is None if it could not
     be drawn.
     """
+    theme = {**DEFAULT_THEME, **(theme or {})}
     height, width = background_bgr.shape[:2]
     trajectories = load_trajectories(csv_path)
+    colormaps = {rid: side_colormap(colors.get(rid, theme["muted"]), theme) for rid in trajectories}
+    # On the combined map both cores would turn white and look the same: keep each side's hue
+    combined_colormaps = {
+        rid: side_colormap(colors.get(rid, theme["muted"]), theme, core_whiteness=0.3)
+        for rid in trajectories
+    }
     paths = []
     seconds_grids = {}
     tracked = {}
@@ -172,9 +203,8 @@ def generate_heatmaps(csv_path, background_bgr, output_dir, robot_names, colorma
         )
 
         paths.append(render_heatmap(
-            seconds_grid, background_bgr, title, subtitle,
-            colormaps.get(robot_id, "Greys"),
-            Path(output_dir) / f"heatmap_robot{robot_id}.png",
+            seconds_grid, background_bgr, title, subtitle, colormaps[robot_id],
+            Path(output_dir) / f"heatmap_robot{robot_id}.png", theme, percentile,
         ))
 
     # Both robots on one map, from the same grids as the maps above. It is an extra: if it
@@ -183,8 +213,8 @@ def generate_heatmaps(csv_path, background_bgr, output_dir, robot_names, colorma
     combined_subtitle = " · ".join(f"{labels[rid]} {tracked[rid]:.1f} s tracked" for rid in seconds_grids)
     try:
         combined_path = render_combined_heatmap(
-            seconds_grids, background_bgr, title, combined_subtitle, colormaps, labels,
-            Path(output_dir) / "heatmap_combined.png",
+            seconds_grids, background_bgr, title, combined_subtitle, combined_colormaps, labels,
+            Path(output_dir) / "heatmap_combined.png", theme, percentile,
         )
     except Exception:
         log.exception("Could not draw the combined heatmap; keeping the per-robot maps")
