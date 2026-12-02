@@ -38,8 +38,19 @@ MAX_SPEED_PX_PER_FRAME = 25
 HEATMAP_TITLE = "Crossliseu"
 HEATMAP_CELL_PX = 20         # grid cell size in pixels (1280x720 -> 64x36 cells)
 HEATMAP_BLUR_CELLS = 1.5     # Gaussian smoothing, in cells; 0 disables it
-# One hue per robot, light -> dark (matplotlib colormap names)
-HEATMAP_COLORMAPS = {
-    1: "Blues",
-    2: "Reds",
+# The web app's look (apps/web/src/styles/tokens.css). One colour per side of the fight, the
+# site's blue for side A and red for side B; each map goes from that colour, dim,
+# to a bright near-white core where the robot spent the most time.
+HEATMAP_COLORS = {
+    1: "#82beff",  # --color-blue, side A
+    2: "#e2544f",  # --color-red, side B (the pink was too light to stand out on the arena)
 }
+HEATMAP_THEME = {
+    "background": "#111315",  # --color-bg: the page behind the image
+    "text": "#f3f1ec",        # --color-text
+    "muted": "#a6adb5",       # --color-muted
+    "border": "#363b42",      # --color-border
+}
+# Contrast: the colour scale tops out at this percentile of the visited cells, so one spot where
+# a robot sat still does not leave the rest of its path faint. Cells above it are full colour.
+HEATMAP_CONTRAST_PERCENTILE = 98
