@@ -53,7 +53,7 @@ COPY --chown=node:node . .
 RUN npm run build && npm prune --omit=dev
 
 # ---- prod: small runtime image used on the VPS ----
-FROM node:26.13.1-trixie-slim AS prod
+FROM node:26.14.0-trixie-slim AS prod
 
 ENV NODE_ENV=production
 
